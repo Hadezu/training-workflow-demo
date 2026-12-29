@@ -1,0 +1,36 @@
+{
+  "name": "training-workflow-demo",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4204 --strictPort",
+    "db:local": "wrangler d1 migrations apply training-demo --local --config wrangler.jsonc",
+    "types": "wrangler types --config wrangler.jsonc",
+    "test": "vitest run",
+    "test:e2e": "npm run db:local && playwright test",
+    "build": "npm run types && tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "scorm-again": "3.9.4"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.70.2",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
+  },
+  "overrides": {
+    "ws": "8.23.1"
+  }
+}

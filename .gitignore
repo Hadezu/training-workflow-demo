@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.wrangler/
+.ai-infrastructure/
+playwright-report/
+test-results/
+worker-configuration.d.ts
+.dev.vars*
+.env*

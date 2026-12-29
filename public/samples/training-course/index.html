@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Bezpieczny import CSV</title>
+  <link rel="stylesheet" href="course.css">
+  <script defer src="course.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="course-brand" id="course-brand">Training Flow · SCORM 1.2</p>
+      <h1 id="course-title">Bezpieczny import CSV</h1>
+      <p id="lesson-count" class="course-count"></p>
+    </header>
+    <p id="api-error" role="alert" hidden></p>
+    <article id="course-body" hidden>
+      <h2 id="lesson-title" tabindex="-1"></h2>
+      <div id="lesson-content"></div>
+      <form id="quiz" hidden>
+        <div id="questions"></div>
+        <button id="submit-quiz" class="primary" type="submit"></button>
+      </form>
+      <div id="steps" class="course-actions">
+        <button id="back" type="button" hidden></button>
+        <button id="next" class="primary" type="button"></button>
+        <button id="suspend" type="button"></button>
+      </div>
+    </article>
+    <div class="course-footer">
+      <p id="save-status" role="status" aria-atomic="true"></p>
+      <button id="retry" type="button" hidden></button>
+      <button id="return" type="button" hidden></button>
+    </div>
+    <noscript>Włącz JavaScript, aby uruchomić kurs. Enable JavaScript to start the course.</noscript>
+  </main>
+</body>
+</html>

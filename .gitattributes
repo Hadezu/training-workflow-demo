@@ -1,0 +1,6 @@
+# The SCORM ZIP and the web copy must retain the same source bytes on all platforms.
+public/samples/training-course/*.html text eol=lf
+public/samples/training-course/*.js text eol=lf
+public/samples/training-course/*.css text eol=lf
+public/samples/training-course/*.xml text eol=lf
+public/samples/training-course/*.zip binary

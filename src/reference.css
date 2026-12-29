@@ -1,0 +1,13 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+.reference-page { min-height: 100dvh; }
+.reference-shell { width: min(74rem, calc(100% - 2rem)); margin-inline: auto; }
+.reference-nav { display: flex; gap: 1.25rem; margin-block-end: 2rem; }
+.reference-nav a { color: inherit; }
+.reference-nav [aria-current="page"] { color: var(--training-accent); }
+.reference-nav a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
