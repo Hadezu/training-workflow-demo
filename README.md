@@ -8,6 +8,12 @@ Open the course in a new tab, complete a lesson and save. Reload the dashboard a
 [See the business case](https://work.matiushkin.com/en/projects/training-flow) ·
 [Opis po polsku](https://work.matiushkin.com/projects/training-flow)
 
+## See the learner result
+
+![Training Flow dashboard showing a passed quiz, 100 out of 100, a CSV report, and a DEMO certificate](docs/views/result-en.png)
+
+The dashboard shows the server-confirmed result of an anonymous attempt on the synthetic course. The learner can download the CSV report and open the certificate marked **DEMO**. [See the dashboard in Polish](docs/views/result-pl.png).
+
 ## A similar workflow for your team
 
 When employees, partners or suppliers need to follow the same procedure, a training portal can keep course materials, progress and completion reports together. This reference lets you inspect the learner journey before discussing a tailored implementation. Accounts, team assignments, existing courses, integrations and support are scoped for each project.
