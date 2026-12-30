@@ -108,7 +108,7 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.training-button:disabled { cursor: default; opacity: .63; }
+.training-button:disabled,.training-button[aria-disabled="true"] { cursor: default; opacity: .63; }
 .training-primary {
   color: var(--training-bg);
   background: var(--training-accent);
@@ -118,7 +118,7 @@
   outline: 3px solid var(--training-accent);
   outline-offset: 3px;
 }
-.training-button:hover:not(:disabled) { border-color: var(--training-accent); }
+.training-button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--training-accent); }
 .training-support a { color: var(--training-accent); }
 .training-history ul { margin: .7rem 0 0; padding: 0; list-style: none; max-height: 24rem; overflow: auto; }
 .training-history li { border-top: 1px solid var(--training-edge); }

@@ -14,6 +14,8 @@ Open the course in a new tab, complete a lesson and save. Reload the dashboard a
 
 The dashboard shows the server-confirmed result of an anonymous attempt on the synthetic course. The learner can download the CSV report and open the certificate marked **DEMO**. [See the dashboard in Polish](docs/views/result-pl.png).
 
+**Download attempt history (CSV)** exports up to 30 unexpired attempts from this browser, newest first. The file includes the course, version, status, score and UTC dates. In-progress attempts have blank score and completion fields.
+
 ## A similar workflow for your team
 
 When employees, partners or suppliers need to follow the same procedure, a training portal can keep course materials, progress and completion reports together. This reference lets you inspect the learner journey before discussing a tailored implementation. Accounts, team assignments, existing courses, integrations and support are scoped for each project.
@@ -41,7 +43,7 @@ npm run test:e2e
 npm run build
 ```
 
-The unit suite exercises the Worker entry point and the real D1 SQL against SQLite. Playwright covers the same-origin SCO, save and resume, pass and fail, export, unconfirmed delivery and conflict recovery against the local Worker and D1. It also checks leaving and returning to the dashboard with a quiz submission in progress. The build generates local Worker types, type-checks and bundles the app. After building, set the environment variable `TRAINING_REFERENCE_BUILT=1` for `npm run test:e2e` to run the same suite against the bundled Worker over loopback HTTPS.
+The unit suite exercises the Worker entry point and the real D1 SQL against SQLite. Playwright covers the same-origin SCO, save and resume, pass and fail, export, unconfirmed delivery and conflict recovery against the local Worker and D1. It also checks leaving and returning to the dashboard with a quiz submission in progress, and downloading the attempt history by keyboard in both languages after a download failure. The build generates local Worker types, type-checks and bundles the app. After building, set the environment variable `TRAINING_REFERENCE_BUILT=1` for `npm run test:e2e` to run the same suite against the bundled Worker over loopback HTTPS.
 
 ## How it works
 

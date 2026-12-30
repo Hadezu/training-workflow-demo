@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import type { TrainingAttempt, TrainingCommit } from '../../src/training-contract';
 
@@ -27,6 +28,93 @@ async function complete(course: Page, choices: string[]) {
     await course.locator('input[name="q' + (index + 1) + '"][value="' + choice + '"]').check();
   }
   await course.getByRole('button', { name: 'Submit quiz' }).click();
+}
+
+for (const language of [
+  { path: '/training', download: 'Pobierz historię prób (CSV)', pending: 'Pobieranie historii prób…', open: 'Otwórz kurs',
+    failure: 'Nie udało się pobrać historii prób. Spróbuj ponownie.' },
+  { path: '/en/training', download: 'Download attempt history (CSV)', pending: 'Downloading attempt history…', open: 'Open course',
+    failure: 'Could not download attempt history. Try again.' },
+]) {
+  test(`downloads the browser's own attempt history from ${language.path}`, async ({ page }) => {
+    const api = '/lab-api/training/attempts';
+    await page.goto(language.path);
+    const headers = { origin: new URL(page.url()).origin };
+    const exportButton = page.getByRole('button', { name: language.download });
+    await expect(exportButton).toHaveCount(0);
+
+    const started = await page.request.post(api, { headers, data: {} });
+    expect(started.status()).toBe(201);
+    const { attempt: finished } = await started.json() as { attempt: TrainingAttempt };
+    const completeAttempt = await page.request.post(`${api}/${finished.id}/commit`, {
+      headers,
+      data: {
+        operationId: 'history-browser-finish',
+        expectedRevision: 0,
+        courseVersion: '1.0',
+        progress: {
+          location: 'quiz',
+          visited: ['intro', 'review', 'quiz'],
+          answers: { q1: 'b', q2: 'c', q3: 'a', q4: 'b', q5: 'c' },
+        },
+        finish: true,
+      } satisfies TrainingCommit,
+    });
+    expect(completeAttempt.status()).toBe(200);
+    const { attempt: passed } = await completeAttempt.json() as { attempt: TrainingAttempt };
+    const pending = await page.request.post(api, { headers, data: {} });
+    expect(pending.status()).toBe(201);
+    const { attempt: incomplete } = await pending.json() as { attempt: TrainingAttempt };
+    await page.reload();
+
+    const endpoint = '**/lab-api/training/attempts/history.csv';
+    const pendingButton = page.getByRole('button', { name: language.pending });
+    let releaseFailure!: () => void;
+    const holdFailure = new Promise<void>(resolve => { releaseFailure = resolve; });
+    await page.route(endpoint, async route => {
+      await holdFailure;
+      await route.fulfill({ status: 503 });
+    });
+    await exportButton.focus();
+    await page.keyboard.press('Enter');
+    try {
+      await expect(pendingButton).toBeDisabled();
+      await expect(pendingButton).toBeFocused();
+    } finally {
+      releaseFailure();
+    }
+    await expect(page.getByRole('alert')).toHaveText(language.failure);
+    await expect(exportButton).toBeEnabled();
+    await expect(exportButton).toBeFocused();
+    await page.unroute(endpoint);
+
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(exportButton).toBeVisible();
+      const bounds = await exportButton.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      expect(bounds!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.getByRole('button', { name: language.open, exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(exportButton).toBeFocused();
+    const downloading = page.waitForEvent('download');
+    await page.keyboard.press('Enter');
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe('training-attempt-history.csv');
+    const csv = await readFile(await download.path(), 'utf8');
+    expect(csv).toBe([
+      'course_id,course_version,status,score,created_at_utc,completed_at_utc',
+      `safe-data-import,1.0,in_progress,,${incomplete.createdAt},`,
+      `safe-data-import,1.0,passed,100,${passed.createdAt},${passed.completedAt}`,
+      '',
+    ].join('\r\n'));
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page).toHaveURL(language.path);
+  });
 }
 
 test('SCORM opens, resumes a saved answer after reload, and exports server results', async ({page}) => {

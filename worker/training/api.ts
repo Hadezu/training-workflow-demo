@@ -1,7 +1,8 @@
+import { TRAINING_HISTORY_FILENAME, TRAINING_HISTORY_PATH } from '../../src/training-contract';
 import {
   applyCommit, isEmptyObject, isReplay, parseCommit, readQuizReview, revisionConflict, TrainingError,
 } from './attempt';
-import { attemptCsv, demoCertificate } from './exports';
+import { attemptCsv, attemptHistoryCsv, demoCertificate } from './exports';
 import { TrainingRepository } from './storage';
 
 const attemptsPath = '/lab-api/training/attempts';
@@ -11,6 +12,14 @@ const bodyLimit = 4096;
 const privateHeaders = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
 const json = (body: unknown, status = 200, headers?: Record<string, string>) =>
   Response.json(body, { status, headers: { ...privateHeaders, ...headers } });
+const csv = (body: string, filename: string) => new Response(body, {
+  headers: {
+    ...privateHeaders,
+    'content-type': 'text/csv; charset=utf-8',
+    'content-disposition': `attachment; filename="${filename}"`,
+    'x-content-type-options': 'nosniff',
+  },
+});
 const missing = () => new TrainingError(404, 'not_found', 'No attempt was found.');
 const methodNotAllowed = (allow: string) =>
   json({ error: { code: 'method_not_allowed', message: 'This method is unavailable for the requested resource.' } }, 405, { allow });
@@ -58,6 +67,11 @@ export async function trainingApi(request: Request, db: D1Database): Promise<Res
   const repo = new TrainingRepository(db, session);
 
   try {
+    if (url.pathname === TRAINING_HISTORY_PATH) {
+      if (request.method !== 'GET') return methodNotAllowed('GET');
+      return csv(attemptHistoryCsv(await repo.list()), TRAINING_HISTORY_FILENAME);
+    }
+
     if (url.pathname === attemptsPath) {
       if (request.method === 'GET') return json({ attempts: await repo.list() });
       if (request.method !== 'POST') return methodNotAllowed('GET, POST');
@@ -91,13 +105,7 @@ export async function trainingApi(request: Request, db: D1Database): Promise<Res
     }
 
     if (resource === 'report.csv') {
-      return new Response(attemptCsv(attempt), {
-        headers: {
-          ...privateHeaders,
-          'content-type': 'text/csv; charset=utf-8',
-          'content-disposition': `attachment; filename="${attempt.id}-report.csv"`,
-        },
-      });
+      return csv(attemptCsv(attempt), `${attempt.id}-report.csv`);
     }
     if (resource === 'certificate.html') {
       if (attempt.status !== 'passed') throw missing();

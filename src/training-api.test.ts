@@ -341,6 +341,74 @@ describe('training via Worker, lab gateway and SQLite', () => {
     expect(attempts.map((item: TrainingAttempt) => item.id)).not.toContain(first.attempt.id);
   });
 
+  it('exports only the latest 30 own unexpired attempts with server-confirmed results', async () => {
+    const header = 'course_id,course_version,status,score,created_at_utc,completed_at_utc';
+    const { cookie } = await create();
+    now += 86_400_000;
+    const { attempt: outsideLimit } = await create(cookie);
+    now += 1000;
+    for (let index = 0; index < 27; index++) await create(cookie);
+    const passed = (await create(cookie)).attempt;
+    expect((await post('/' + passed.id + '/commit', command('passed', 0, fullProgress, true), cookie)).status).toBe(200);
+    const failed = (await create(cookie)).attempt;
+    const wrongAnswers = { ...fullProgress, answers: { q1: 'a', q2: 'a', q3: 'c', q4: 'a', q5: 'a' } } as const;
+    expect((await post('/' + failed.id + '/commit', command('failed', 0, wrongAnswers, true), cookie)).status).toBe(200);
+    now += 1000;
+    const pending = (await create(cookie)).attempt;
+    const foreign = await create();
+    const suffix = '/history.csv';
+    const readOwn = () => request(suffix, { headers: { cookie, 'x-lab-session': foreign.cookie.split('=')[1] } });
+
+    const response = await readOwn();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('content-type')).toBe('text/csv; charset=utf-8');
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="training-attempt-history.csv"');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('x-robots-tag')).toBe('noindex');
+    const csv = await response.text();
+    const lines = csv.trimEnd().split('\r\n');
+    expect(lines).toHaveLength(31);
+    expect(lines.slice(0, 4)).toEqual([
+      header,
+      'safe-data-import,1.0,in_progress,,' + pending.createdAt + ',',
+      'safe-data-import,1.0,failed,0,' + failed.createdAt + ',' + failed.createdAt,
+      'safe-data-import,1.0,passed,100,' + passed.createdAt + ',' + passed.createdAt,
+    ]);
+    expect(csv).not.toContain(outsideLimit.createdAt);
+    expect(csv).not.toMatch(/TRN-|session|receipts|answers|q1/);
+    expect(await (await readOwn()).text()).toBe(csv);
+
+    // Neither a forged internal header nor an attempt ID selects someone else's history.
+    const anonymous = await request(suffix + '?attempt=' + passed.id,
+      { headers: { 'x-lab-session': cookie.split('=')[1] } });
+    expect(anonymous.headers.get('set-cookie')).toBeNull();
+    expect(anonymous.headers.get('cache-control')).toBe('no-store');
+    expect(await anonymous.text()).toBe(header + '\r\n');
+    const other = await request(suffix + '?attempt=' + passed.id, { headers: { cookie: foreign.cookie } });
+    expect(await other.text()).toBe(header + '\r\nsafe-data-import,1.0,in_progress,,' + foreign.attempt.createdAt + ',\r\n');
+    expect((await request(suffix, { method: 'PUT', headers: { cookie } })).status).toBe(405);
+    expect((await request(suffix, { headers: { cookie, origin: 'https://other.example' } })).status).toBe(403);
+
+    now += 86_399_000;
+    expect(await (await readOwn()).text()).toBe(header + '\r\nsafe-data-import,1.0,in_progress,,' + pending.createdAt + ',\r\n');
+    now += 1000;
+    expect(await (await readOwn()).text()).toBe(header + '\r\n');
+  });
+
+  it('neutralizes spreadsheet formulas in unexpectedly stored history fields', async () => {
+    const { attempt, cookie } = await create();
+    const original = sqlite.prepare('SELECT report FROM demo_runs WHERE run_id=?').get(attempt.id);
+    const stored = JSON.parse(String(original?.report));
+    stored.attempt.courseVersion = ' \t=1+1';
+    stored.attempt.completedAt = '+1,"2"';
+    sqlite.prepare('UPDATE demo_runs SET report=? WHERE run_id=?').run(JSON.stringify(stored), attempt.id);
+
+    const response = await request('/history.csv', { headers: { cookie } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain(`safe-data-import,' \t=1+1,in_progress,,${attempt.createdAt},"'+1,""2"""\r\n`);
+  });
+
   it('serves the course document and its canonical directory as noindex assets', async () => {
     const fetch = vi.fn(async () => new Response('SCO document', { headers: { 'content-type': 'text/html' } }));
     const env = { ASSETS: { fetch } } as unknown as Env;

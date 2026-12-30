@@ -2,6 +2,28 @@ import { TRAINING_QUESTIONS, type TrainingAttempt } from '../../src/training-con
 import { escapeHtml, reportDocument } from '../native/report-html';
 import { csvEncode } from '../native/tabular';
 
+const historyFields = ['course_id', 'course_version', 'status', 'score', 'created_at_utc', 'completed_at_utc'];
+
+// csvEncode quotes CSV syntax. A separate prefix keeps spreadsheet formula
+// markers inert even if an unexpected text value reaches a stored attempt.
+function spreadsheetCell(value: string | number | null) {
+  if (typeof value === 'string' && /^(?:[\t\r\n]|[\s\u0000-\u0020]*[=+\-@＝＋－＠])/.test(value)) {
+    return "'" + value;
+  }
+  return value;
+}
+
+export function attemptHistoryCsv(attempts: TrainingAttempt[]) {
+  return csvEncode(attempts.map(attempt => ({
+    course_id: spreadsheetCell(attempt.courseId),
+    course_version: spreadsheetCell(attempt.courseVersion),
+    status: spreadsheetCell(attempt.status),
+    score: spreadsheetCell(attempt.score),
+    created_at_utc: spreadsheetCell(attempt.createdAt),
+    completed_at_utc: spreadsheetCell(attempt.completedAt),
+  })), historyFields);
+}
+
 export function attemptCsv(attempt: TrainingAttempt) {
   const { id, courseId, courseVersion, revision, createdAt, updatedAt, expiresAt, completedAt, status, score } = attempt;
   return csvEncode([{

@@ -4,7 +4,10 @@ import {
   type TrainingQueue, type TrainingSaveState,
 } from './training-client';
 import { trainingCopy, trainingCoursePath, trainingQuizCopy } from './training-copy';
-import { TRAINING_LOCATIONS, type TrainingAttempt, type TrainingQuizReview } from './training-contract';
+import {
+  TRAINING_HISTORY_FILENAME, TRAINING_HISTORY_PATH, TRAINING_LOCATIONS,
+  type TrainingAttempt, type TrainingQuizReview,
+} from './training-contract';
 import './training.css';
 
 type TrainingLocale = keyof typeof trainingCopy;
@@ -68,6 +71,7 @@ export default function TrainingAppCore({locale}: {locale: TrainingLocale}) {
   const [state, setState] = useState<TrainingSaveState>('ready');
   const [busy, setBusy] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [historyDownload, setHistoryDownload] = useState<'ready' | 'pending' | 'error'>('ready');
   const [playerError, setPlayerError] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [player, setPlayer] = useState<LoadScorm>();
@@ -171,6 +175,28 @@ export default function TrainingAppCore({locale}: {locale: TrainingLocale}) {
     }
   }
 
+  async function downloadHistory() {
+    if (historyDownload === 'pending') return;
+    setHistoryDownload('pending');
+    try {
+      const response = await fetch(TRAINING_HISTORY_PATH, { signal: AbortSignal.timeout(12000) });
+      if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'text/csv') {
+        throw new Error('Training history download failed');
+      }
+      const file = await response.blob();
+      if (!alive.current) return;
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = TRAINING_HISTORY_FILENAME;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setHistoryDownload('ready');
+    } catch {
+      if (alive.current) setHistoryDownload('error');
+    }
+  }
+
   function launch() {
     if (!attempt || !player || attempt.status !== 'in_progress') return;
     if (courseWindow.current && !courseWindow.current.closed && window.API && !window.API.isTerminated()) {
@@ -261,6 +287,13 @@ export default function TrainingAppCore({locale}: {locale: TrainingLocale}) {
         <h2 id="training-history">{c.history}</h2>
         {attempts.length ? <>
           <p className="training-note">{c.historyLimit}</p>
+          <div className="training-actions">
+            <button type="button" className="training-button" onClick={() => void downloadHistory()}
+              aria-disabled={historyDownload === 'pending'}>
+              {historyDownload === 'pending' ? c.historyDownloading : c.historyDownload}
+            </button>
+          </div>
+          {historyDownload === 'error' && <p className="training-notice" role="alert">{c.historyDownloadError}</p>}
           <ul>{attempts.map(item => <li key={item.id}>
             <button type="button" className="training-history-item" aria-pressed={attempt?.id === item.id}
               disabled={busy || unconfirmed} onClick={() => { if (attempt?.id !== item.id) select(item); }}>

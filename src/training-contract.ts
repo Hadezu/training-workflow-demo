@@ -4,6 +4,8 @@ export const TRAINING_PASS_SCORE = 80;
 export const TRAINING_LOCATIONS = ['intro', 'review', 'quiz'] as const;
 export const TRAINING_QUESTIONS = ['q1', 'q2', 'q3', 'q4', 'q5'] as const;
 export const TRAINING_CHOICES = ['a', 'b', 'c'] as const;
+export const TRAINING_HISTORY_PATH = '/lab-api/training/attempts/history.csv';
+export const TRAINING_HISTORY_FILENAME = 'training-attempt-history.csv';
 
 export type TrainingLocation = (typeof TRAINING_LOCATIONS)[number];
 export type TrainingQuestion = (typeof TRAINING_QUESTIONS)[number];
