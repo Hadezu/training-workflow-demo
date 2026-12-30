@@ -2,7 +2,7 @@
 
 Training Flow is a working sample for teams evaluating a SCORM 1.2 course player, resumable attempts and completion reporting. The original course teaches how to protect identifiers, handle duplicates and verify a CSV import. It uses synthetic examples throughout.
 
-Open the course in a new tab, complete a lesson and save. Reload the dashboard and resume the same attempt. Submit the five-question quiz to see the server-confirmed result. The dashboard exports a CSV and offers a clearly marked demo certificate for scores of 80% or higher. English and Polish are available.
+Open the course in a new tab, complete a lesson and save. Reload the dashboard and resume the same attempt. Submit the five-question quiz to see the server-confirmed result. Review your answers and the explanations from a completed attempt, then start a fresh attempt if you want to practise again. The dashboard exports a CSV and offers a clearly marked demo certificate for scores of 80% or higher. English and Polish are available.
 
 [Try the live workflow](https://work.matiushkin.com/en/training) ·
 [See the business case](https://work.matiushkin.com/en/projects/training-flow) ·

@@ -1,14 +1,65 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  createTrainingQueue, takeDetachedTrainingQueue, trainingAttemptsPath, trainingRequest,
+  createTrainingQueue, takeDetachedTrainingQueue, trainingAttemptsPath, trainingRequest, TrainingRequestError,
   type TrainingQueue, type TrainingSaveState,
 } from './training-client';
-import { trainingCopy, trainingCoursePath } from './training-copy';
-import { TRAINING_LOCATIONS, type TrainingAttempt } from './training-contract';
+import { trainingCopy, trainingCoursePath, trainingQuizCopy } from './training-copy';
+import { TRAINING_LOCATIONS, type TrainingAttempt, type TrainingQuizReview } from './training-contract';
 import './training.css';
 
 type TrainingLocale = keyof typeof trainingCopy;
 type LoadScorm = typeof import('./training-scorm');
+
+type ReviewState = {status: 'idle' | 'loading' | 'error' | 'unavailable'} |
+  {status: 'ready'; review: TrainingQuizReview};
+
+function QuizReview({attemptPath, locale}: {attemptPath: string; locale: TrainingLocale}) {
+  const c = trainingQuizCopy[locale];
+  const [expanded, setExpanded] = useState(false);
+  const [result, setResult] = useState<ReviewState>({status: 'idle'});
+
+  async function loadReview() {
+    setResult({status: 'loading'});
+    try {
+      const review = await trainingRequest<TrainingQuizReview>(attemptPath + '/review');
+      setResult({status: 'ready', review});
+    } catch (error) {
+      setResult({status: error instanceof TrainingRequestError && error.status === 404 ? 'unavailable' : 'error'});
+    }
+  }
+
+  return <div className="training-review">
+    <button type="button" className="training-button" aria-expanded={expanded} aria-controls="training-quiz-review"
+      onClick={() => {
+        setExpanded(!expanded);
+        if (!expanded && result.status === 'idle') void loadReview();
+      }}>{c.open}</button>
+    <section id="training-quiz-review" aria-labelledby="training-quiz-heading" hidden={!expanded}>
+      <h3 id="training-quiz-heading">{c.title}</h3>
+      {result.status === 'loading' && <p role="status">{c.loading}</p>}
+      {result.status === 'error' && <>
+        <p role="alert">{c.loadError}</p>
+        <button type="button" className="training-button" onClick={() => void loadReview()}>{c.retry}</button>
+      </>}
+      {result.status === 'unavailable' && <p role="alert">{c.unavailable}</p>}
+      {result.status === 'ready' && <ol>{result.review.answers.map(({question, selected, expected}) => {
+        const detail = c.questions[question];
+        const correct = selected === expected;
+        return <li key={question}>
+          <div className="training-review-line">
+            <h4>{detail.topic}</h4>
+            <span className="training-review-outcome" data-correct={correct}>{correct ? c.correct : c.incorrect}</span>
+          </div>
+          <dl>
+            <div><dt>{c.selected}</dt><dd>{detail.options[selected]}</dd></div>
+            {!correct && <div><dt>{c.expected}</dt><dd>{detail.options[expected]}</dd></div>}
+          </dl>
+          <p>{detail.why}</p>
+        </li>;
+      })}</ol>}
+    </section>
+  </div>;
+}
 
 export default function TrainingAppCore({locale}: {locale: TrainingLocale}) {
   const c = trainingCopy[locale];
@@ -138,7 +189,8 @@ export default function TrainingAppCore({locale}: {locale: TrainingLocale}) {
 
   const needsReload = state === 'conflict' || state === 'unavailable';
   const unconfirmed = state !== 'ready' && state !== 'saved';
-  const saveLabel = state === 'retry' ? c.retryStatus : c[state];
+  const finished = attempt && attempt.status !== 'in_progress';
+  const saveLabel = finished ? c.confirmed : state === 'retry' ? c.retryStatus : c[state];
   const result = attempt && (attempt.score === null ? c.status[attempt.status] :
     c.status[attempt.status] + ' · ' + attempt.score + ' / 100');
   const attemptPath = attempt ? trainingAttemptsPath + '/' + attempt.id : '';
@@ -153,7 +205,7 @@ export default function TrainingAppCore({locale}: {locale: TrainingLocale}) {
       <section className="training-panel" aria-labelledby="training-attempt">
         <div className="training-panel-head">
           <h2 id="training-attempt">{c.section}</h2>
-          <button type="button" className={attempt ? 'training-button' : 'training-button training-primary'}
+          <button type="button" className={attempt && attempt.status !== 'failed' ? 'training-button' : 'training-button training-primary'}
             onClick={createAttempt} disabled={busy || unconfirmed}>{c.newAttempt}</button>
         </div>
         <p className="training-note">{c.privacy}</p>
@@ -179,8 +231,9 @@ export default function TrainingAppCore({locale}: {locale: TrainingLocale}) {
           <div className="training-result" data-result={attempt.status}>
             <strong data-testid="training-result">{result}</strong>
             {attempt.status === 'in_progress' && <p>{c.noResult}</p>}
+            {attempt.status === 'failed' && <p>{c.tryAgainHint}</p>}
           </div>
-          <p data-testid="training-save-status" className="training-save" data-state={state} role="status" aria-atomic="true">{saveLabel}</p>
+          <p data-testid="training-save-status" className="training-save" data-state={finished ? 'saved' : state} role="status" aria-atomic="true">{saveLabel}</p>
           {attempt.status === 'in_progress' && <>
             <div className="training-actions">
               <button type="button" className="training-button training-primary" onClick={launch}
@@ -194,11 +247,14 @@ export default function TrainingAppCore({locale}: {locale: TrainingLocale}) {
             {playerError && <p className="training-notice" role="alert">{c.runtimeError}</p>}
             {blocked && <p className="training-notice" role="alert">{c.popup}</p>}
           </>}
-          {attempt.status !== 'in_progress' && <div className="training-actions">
-            <a className="training-button" href={attemptPath + '/report.csv'} download>{c.report}</a>
-            {attempt.status === 'passed' && <a className="training-button training-primary"
-              href={attemptPath + '/certificate.html'} target="_blank" rel="noopener">{c.certificate}</a>}
-          </div>}
+          {finished && <>
+            <div className="training-actions">
+              <a className="training-button" href={attemptPath + '/report.csv'} download>{c.report}</a>
+              {attempt.status === 'passed' && <a className="training-button training-primary"
+                href={attemptPath + '/certificate.html'} target="_blank" rel="noopener">{c.certificate}</a>}
+            </div>
+            <QuizReview key={attempt.id} attemptPath={attemptPath} locale={locale}/>
+          </>}
         </>}
       </section>
       <section className="training-panel training-history" aria-labelledby="training-history">

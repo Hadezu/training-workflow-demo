@@ -45,3 +45,11 @@ export interface TrainingAttempt {
   completedAt: string | null;
   history: TrainingHistoryEntry[];
 }
+
+export interface TrainingQuizReview {
+  answers: Array<{
+    question: TrainingQuestion;
+    selected: TrainingChoice;
+    expected: TrainingChoice;
+  }>;
+}

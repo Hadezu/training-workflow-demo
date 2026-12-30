@@ -1,3 +1,5 @@
+import type { TrainingChoice, TrainingQuestion } from './training-contract';
+
 export const trainingPath = '/training';
 export const trainingProjectPath = '/projects/training-flow';
 export const trainingCoursePath = '/samples/training-course/index.html';
@@ -41,6 +43,8 @@ export const trainingCopy = {
     checkpoint: 'Zapisana lekcja',
     updated: 'Ostatnia zmiana',
     noResult: 'Wynik pojawi się po wysłaniu quizu.',
+    confirmed: 'Wynik potwierdzony przez serwer',
+    tryAgainHint: 'Sprawdź, co warto powtórzyć, i rozpocznij nową próbę.',
     report: 'Pobierz raport CSV',
     certificate: 'Otwórz certyfikat DEMO',
     backToCase: 'Szkolenia dla zespołów',
@@ -52,14 +56,14 @@ export const trainingCopy = {
       try: 'Wypróbuj szkolenie',
       contact: 'Opisz szkolenie dla zespołu',
       resultAlt: 'Panel kursu Bezpieczny import CSV z wynikiem 100 na 100, raportem CSV i certyfikatem DEMO.',
-      resultCaption: 'Wynik przykładowej próby w autorskim demo na danych syntetycznych. Po zaliczeniu panel udostępnia raport CSV i certyfikat DEMO.',
+      resultCaption: 'Wynik przykładowej próby w autorskim demo na danych syntetycznych. Po ukończeniu próby pobierzesz raport CSV, a po zaliczeniu otworzysz także certyfikat DEMO.',
       audienceTitle: 'Kiedy przydaje się taki system?',
       audience: 'Gdy nowi pracownicy, partnerzy lub dostawcy muszą poznać tę samą procedurę. Uczestnik wraca do przerwanej lekcji, a osoba prowadząca szkolenia widzi postęp i wynik.',
       flowTitle: 'Sprawdź ścieżkę uczestnika',
       flow: [
         ['Uruchom kurs', 'Przejdź przez lekcje o bezpiecznym imporcie CSV.'],
         ['Przerwij i wznów', 'Zamknij kurs, wróć do panelu i otwórz ostatnią zapisaną lekcję.'],
-        ['Zobacz wynik', 'Wyślij quiz, pobierz raport CSV i po zaliczeniu otwórz certyfikat DEMO.'],
+        ['Zobacz wynik', 'Sprawdź odpowiedzi i wyjaśnienia po quizie. Możesz rozpocząć nową próbę, pobrać raport CSV lub po zaliczeniu otworzyć certyfikat DEMO.'],
       ],
       scopeTitle: 'Co mogę dostarczyć dla Twojej firmy',
       scope: [
@@ -114,6 +118,8 @@ export const trainingCopy = {
     checkpoint: 'Saved lesson',
     updated: 'Last updated',
     noResult: 'Your result appears after you submit the quiz.',
+    confirmed: 'Result confirmed by the server',
+    tryAgainHint: 'Review the missed answers, then start a new attempt.',
     report: 'Download report CSV',
     certificate: 'Open DEMO certificate',
     backToCase: 'Team training',
@@ -125,14 +131,14 @@ export const trainingCopy = {
       try: 'Try the training course',
       contact: 'Discuss training for your team',
       resultAlt: 'Safe CSV imports dashboard showing a score of 100 out of 100, a CSV report, and a DEMO certificate.',
-      resultCaption: 'An example result from the original portfolio demo using synthetic data. Passing unlocks a CSV report and a DEMO certificate.',
+      resultCaption: 'An example result from the original portfolio demo using synthetic data. Completing an attempt unlocks the CSV report. Passing also unlocks the DEMO certificate.',
       audienceTitle: 'When would you use it?',
       audience: 'New employees, partners, or suppliers may all need to learn the same procedure. Learners can return to an interrupted lesson and training coordinators can see progress and results.',
       flowTitle: 'Try the learner journey',
       flow: [
         ['Launch the course', 'Work through the lessons on safe CSV imports.'],
         ['Leave and resume', 'Close the course, return to the dashboard, and reopen your last saved lesson.'],
-        ['Check the result', 'Submit the quiz, download the CSV report, and open the DEMO certificate after passing.'],
+        ['Check the result', 'Review your answers and explanations after the quiz. Start a fresh attempt, download the CSV report, or open the DEMO certificate after passing.'],
       ],
       scopeTitle: 'What I can build for your business',
       scope: [
@@ -149,6 +155,106 @@ export const trainingCopy = {
       service: 'Internal applications',
       ctaTitle: 'What procedure should your team learn?',
       ctaText: 'Tell me who will take the training, the materials you already have, and what the training coordinator needs to see.',
+    },
+  },
+};
+
+type QuizReviewCopy = {
+  open: string;
+  title: string;
+  loading: string;
+  loadError: string;
+  unavailable: string;
+  retry: string;
+  correct: string;
+  incorrect: string;
+  selected: string;
+  expected: string;
+  questions: Record<TrainingQuestion, {
+    topic: string;
+    options: Record<TrainingChoice, string>;
+    why: string;
+  }>;
+};
+
+// Labels describe the choices from the fixed safe-data-import course version 1.0.
+export const trainingQuizCopy: Record<keyof typeof trainingCopy, QuizReviewCopy> = {
+  pl: {
+    open: 'Sprawdź odpowiedzi',
+    title: 'Omówienie odpowiedzi',
+    loading: 'Wczytywanie odpowiedzi…',
+    loadError: 'Nie udało się wczytać omówienia. Wynik próby jest zapisany.',
+    unavailable: 'Omówienie tej próby jest niedostępne. Odśwież panel, aby wczytać bieżące próby.',
+    retry: 'Ponów wczytywanie',
+    correct: 'Poprawna',
+    incorrect: 'Niepoprawna',
+    selected: 'Twoja odpowiedź',
+    expected: 'Poprawna odpowiedź',
+    questions: {
+      q1: {
+        topic: 'Identyfikatory z zerami na początku',
+        options: {a: 'Zamienić go na 417', b: 'Wczytać kolumnę jako tekst', c: 'Usunąć go z pliku'},
+        why: 'Typ tekstowy zachowuje zera na początku. Klucze 00417 i 417 mogą wskazywać różne rekordy.',
+      },
+      q2: {
+        topic: 'Powtórzony klucz',
+        options: {a: 'Zawsze zachować pierwszy wiersz', b: 'Zaimportować oba bez sprawdzenia', c: 'Oznaczyć konflikt i wyjaśnić go'},
+        why: 'Pokaż oba wiersze właścicielowi danych, aby podjął decyzję na podstawie źródła.',
+      },
+      q3: {
+        topic: 'Brak wymaganego pola',
+        options: {a: 'Odłożyć go z podaną przyczyną', b: 'Wpisać losową wartość', c: 'Pominąć go bez śladu'},
+        why: 'Powód odrzucenia pozwala poprawić wiersz i ponownie go wczytać.',
+      },
+      q4: {
+        topic: 'Kontrola po imporcie',
+        options: {a: 'Sprawdzić tylko nagłówki', b: 'Porównać liczby rekordów i uzgodnione sumy', c: 'Polegać na komunikacie o zakończeniu'},
+        why: 'Porównaj liczby i sumy z eksportem. Wyjaśnij różnice i uwzględnij odłożone wiersze.',
+      },
+      q5: {
+        topic: 'Dane używane w próbie',
+        options: {a: 'Pełny eksport danych klientów', b: 'Dane z prywatnej skrzynki', c: 'Dane syntetyczne lub zanonimizowane'},
+        why: 'Próbka o tej samej strukturze pozwala sprawdzić import bez udostępniania danych klientów.',
+      },
+    },
+  },
+  en: {
+    open: 'Review quiz answers',
+    title: 'Quiz answer review',
+    loading: 'Loading quiz answers…',
+    loadError: 'Could not load the review. Your result is saved.',
+    unavailable: 'This review is unavailable. Reload the dashboard to see your current attempts.',
+    retry: 'Retry loading answers',
+    correct: 'Correct',
+    incorrect: 'Incorrect',
+    selected: 'Your answer',
+    expected: 'Correct answer',
+    questions: {
+      q1: {
+        topic: 'Identifiers with leading zeros',
+        options: {a: 'Convert it to 417', b: 'Import the column as text', c: 'Remove it from the file'},
+        why: 'Text preserves the leading zeros. Keys 00417 and 417 can identify different records.',
+      },
+      q2: {
+        topic: 'Duplicate keys',
+        options: {a: 'Always keep the first row', b: 'Import both rows without checking', c: 'Flag the conflict and resolve it'},
+        why: 'Show both rows to the data owner so they can decide using the source records.',
+      },
+      q3: {
+        topic: 'Missing required fields',
+        options: {a: 'Set it aside and record why', b: 'Insert a random value', c: 'Drop it without a record'},
+        why: 'Recording the reason lets you correct the row and import it again.',
+      },
+      q4: {
+        topic: 'Checking the imported data',
+        options: {a: 'Check only the headers', b: 'Compare record counts and agreed totals', c: 'Rely on the completion message'},
+        why: 'Compare counts and totals with the export. Explain differences and account for the rows you set aside.',
+      },
+      q5: {
+        topic: 'Data for trial runs',
+        options: {a: 'A full export of customer data', b: 'Data from a private inbox', c: 'Synthetic or sanitized data'},
+        why: 'A sample with the same structure lets you test the import without sharing customer records.',
+      },
     },
   },
 };

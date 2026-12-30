@@ -75,6 +75,64 @@ async function openNewAttempt(page: Page) {
   return openCourse(page);
 }
 
+test('a learner reviews a confirmed result in both languages and opens a fresh attempt', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const course = await start(page);
+  await course.getByRole('button', {name: 'Next: Review the import'}).click();
+  await course.getByRole('button', {name: 'Next: Verify and take the quiz'}).click();
+  await expect(page.getByRole('button', {name: 'Review quiz answers'})).toHaveCount(0);
+  await complete(course, ['b', 'a', 'c', 'a', 'c']);
+  await expect(course.getByRole('status')).toContainText('Failed · 40 / 100');
+  await course.close();
+  await expect(page.getByTestId('training-result')).toHaveText('Failed · 40 / 100');
+  await expect(page.getByTestId('training-save-status')).toHaveText('Result confirmed by the server');
+  await page.route('**/lab-api/training/attempts/*/review', route => route.abort('failed'), {times: 1});
+  const disclosure = page.getByRole('button', {name: 'Review quiz answers'});
+  await disclosure.focus();
+  await page.keyboard.press('Enter');
+  const review = page.getByRole('region', {name: 'Quiz answer review'});
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  await expect(review.getByRole('alert')).toHaveText('Could not load the review. Your result is saved.');
+  await review.getByRole('button', {name: 'Retry loading answers'}).click();
+  const rows = review.getByRole('listitem');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText('Correct');
+  await expect(rows.nth(1)).toContainText('Incorrect');
+  await expect(rows.nth(1)).toContainText('Always keep the first row');
+  await expect(rows.nth(1)).toContainText('Flag the conflict and resolve it');
+  await expect(rows.nth(1)).toContainText('data owner');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  await page.goto('/training');
+  await expect(page.getByTestId('training-result')).toHaveText('Nie zaliczono · 40 / 100');
+  await expect(page.getByTestId('training-save-status')).toHaveText('Wynik potwierdzony przez serwer');
+  await page.getByRole('button', {name: 'Sprawdź odpowiedzi'}).click();
+  const polishReview = page.getByRole('region', {name: 'Omówienie odpowiedzi'});
+  await expect(polishReview.getByRole('listitem').nth(1)).toContainText('Oznaczyć konflikt i wyjaśnić go');
+  await page.getByRole('button', {name: 'Nowa próba'}).click();
+  await expect(page.getByTestId('training-result')).toHaveText('W toku');
+  await expect(polishReview).toHaveCount(0);
+  const opening = page.waitForEvent('popup');
+  await page.getByRole('button', {name: 'Otwórz kurs'}).click();
+  const polishCourse = await opening;
+  await expect(polishCourse.locator('html')).toHaveAttribute('lang', 'pl');
+  await expect(polishCourse.getByRole('heading', {name: 'Chroń dane źródłowe'})).toBeVisible();
+  await polishCourse.getByRole('button', {name: 'Dalej: Sprawdź dane przed importem'}).click();
+  await polishCourse.getByRole('button', {name: 'Dalej: Zweryfikuj import i rozwiąż quiz'}).click();
+  for (const [index, choice] of ['b', 'c', 'a', 'b', 'c'].entries()) {
+    await polishCourse.locator('input[name="q' + (index + 1) + '"][value="' + choice + '"]').check();
+  }
+  await polishCourse.getByRole('button', {name: 'Wyślij quiz'}).click();
+  await expect(polishCourse.getByRole('status')).toContainText('Zaliczono · 100 / 100');
+  await expect(page.getByRole('link', {name: 'Otwórz certyfikat DEMO'})).toBeVisible();
+  await polishCourse.close();
+  await page.getByRole('button', {name: 'Sprawdź odpowiedzi'}).click();
+  await expect(polishReview.getByText('Poprawna', {exact: true})).toHaveCount(5);
+  await page.getByRole('button', {name: /Nie zaliczono.*40/}).click();
+  await expect(page.getByTestId('training-result')).toHaveText('Nie zaliczono · 40 / 100');
+  await expect(page.getByRole('button', {name: 'Sprawdź odpowiedzi'})).toBeVisible();
+});
+
 test('a lost confirmation shows retry and repeats the exact delivered operation', async ({page}) => {
   const operations: unknown[] = [];
   await page.route('**/lab-api/training/attempts/*/commit', async route => {

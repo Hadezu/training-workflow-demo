@@ -9,6 +9,7 @@ import {
   type TrainingAttempt,
   type TrainingCommit,
   type TrainingProgress,
+  type TrainingQuizReview,
 } from '../../src/training-contract';
 
 export const TRAINING_HISTORY_LIMIT = 30;
@@ -118,6 +119,18 @@ function grade(progress: TrainingProgress) {
   }
   const correct = TRAINING_QUESTIONS.filter(question => progress.answers[question] === correctAnswers[question]).length;
   return (correct * 100) / TRAINING_QUESTIONS.length;
+}
+
+export function readQuizReview(attempt: TrainingAttempt): TrainingQuizReview | undefined {
+  if ((attempt.status !== 'passed' && attempt.status !== 'failed') ||
+      attempt.courseId !== TRAINING_COURSE_ID || attempt.courseVersion !== TRAINING_COURSE_VERSION) return;
+  const answers: TrainingQuizReview['answers'] = [];
+  for (const question of TRAINING_QUESTIONS) {
+    const selected = attempt.progress.answers[question];
+    if (!isMember(TRAINING_CHOICES, selected)) return;
+    answers.push({ question, selected, expected: correctAnswers[question] });
+  }
+  return { answers };
 }
 
 export function applyCommit(stored: StoredAttempt, command: TrainingCommit, at: string): StoredAttempt {

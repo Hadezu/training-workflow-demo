@@ -102,6 +102,54 @@ describe('training via Worker, lab gateway and SQLite', () => {
     expect(await read('', cookie)).toEqual({ attempts: [snapshot.attempt] });
   });
 
+  it('derives a private quiz review from submitted answers without changing saved attempts', async () => {
+    const { attempt, cookie } = await create();
+    const other = await create();
+    const detail = '/' + attempt.id;
+    const review = detail + '/review';
+    const ownHeaders = { headers: { cookie } };
+    expect((await request(review, ownHeaders)).status).toBe(404);
+
+    const progress: TrainingProgress = {
+      ...fullProgress,
+      answers: { q1: 'b', q2: 'a', q3: 'c', q4: 'a', q5: 'c' },
+    };
+    const suspended = await post(detail + '/commit', command('save-all-answers', 0, progress), cookie);
+    const pending = await suspended.json();
+    expect(pending).toMatchObject({attempt: {status: 'in_progress', score: null, progress}});
+    expect(pending).not.toHaveProperty('review');
+    expect(pending).not.toHaveProperty('attempt.review');
+    expect((await request(review, ownHeaders)).status).toBe(404);
+    const finished = await post(detail + '/commit', command('finish-review', 1, progress, true), cookie);
+    expect(finished.status).toBe(200);
+    const snapshot = await finished.json();
+    expect(snapshot).toMatchObject({ attempt: { status: 'failed', score: 40 } });
+
+    const response = await request(review, ownHeaders);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-robots-tag')).toBe('noindex');
+    expect(await response.json()).toEqual({ answers: [
+      { question: 'q1', selected: 'b', expected: 'b' },
+      { question: 'q2', selected: 'a', expected: 'c' },
+      { question: 'q3', selected: 'c', expected: 'a' },
+      { question: 'q4', selected: 'a', expected: 'b' },
+      { question: 'q5', selected: 'c', expected: 'c' },
+    ] });
+    expect(await read(detail, cookie)).toEqual(snapshot);
+    expect((await request(review)).status).toBe(404);
+    expect((await request(review, {headers: {cookie: other.cookie}})).status).toBe(404);
+    const original = String(sqlite.prepare('SELECT report FROM demo_runs WHERE run_id=?').get(attempt.id)?.report);
+    const stored = JSON.parse(original) as {attempt: TrainingAttempt; receipts: TrainingCommit[]};
+    const unknownVersion = {...stored, attempt: {...stored.attempt, courseVersion: '0.9'}};
+    sqlite.prepare('UPDATE demo_runs SET report=? WHERE run_id=?')
+      .run(JSON.stringify(unknownVersion), attempt.id);
+    expect((await request(review, ownHeaders)).status).toBe(404);
+    sqlite.prepare('UPDATE demo_runs SET report=? WHERE run_id=?').run(original, attempt.id);
+    now += 86_400_000;
+    expect((await request(review, ownHeaders)).status).toBe(404);
+  });
+
   it('grades both outcomes and exports owner-only data with a passed-only demo certificate', async () => {
     const { attempt: passed, cookie } = await create();
     const { attempt: failed } = await create(cookie);

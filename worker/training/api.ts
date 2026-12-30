@@ -1,11 +1,11 @@
 import {
-  applyCommit, isEmptyObject, isReplay, parseCommit, revisionConflict, TrainingError,
+  applyCommit, isEmptyObject, isReplay, parseCommit, readQuizReview, revisionConflict, TrainingError,
 } from './attempt';
 import { attemptCsv, demoCertificate } from './exports';
 import { TrainingRepository } from './storage';
 
 const attemptsPath = '/lab-api/training/attempts';
-const attemptPathPattern = /^\/lab-api\/training\/attempts\/(TRN-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?:\/(commit|report\.csv|certificate\.html))?$/;
+const attemptPathPattern = /^\/lab-api\/training\/attempts\/(TRN-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(?:\/(commit|review|report\.csv|certificate\.html))?$/;
 const bodyLimit = 4096;
 
 const privateHeaders = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
@@ -104,6 +104,11 @@ export async function trainingApi(request: Request, db: D1Database): Promise<Res
       return new Response(demoCertificate(attempt), {
         headers: { ...privateHeaders, 'content-type': 'text/html; charset=utf-8' },
       });
+    }
+    if (resource === 'review') {
+      const review = readQuizReview(attempt);
+      if (!review) throw missing();
+      return json(review);
     }
     return json({ attempt });
   } catch (error) {
